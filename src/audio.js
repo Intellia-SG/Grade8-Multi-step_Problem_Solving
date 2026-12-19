@@ -4,13 +4,12 @@ let muted = false;
 let currentAudio = null;
 let generation = 0;
 
-const textToAudio = new Map(Object.entries(narrationAudio).map(([key, value]) => [value.text, `/assets/audio/${key}.mp3?v=2`]));
+export function say(text, style = 'normal', id = null) { return { text, style, id }; }
+export function ask(text, id = null) { return { text, style: 'question', id }; }
+export function cheer(text, id = null) { return { text, style: 'encouragement', id }; }
+export function think(text, id = null) { return { text, style: 'thinking', id }; }
+export function emphasize(text, id = null) { return { text, style: 'emphasis', id }; }
 
-export function say(text, style = 'normal') { return { text, style }; }
-export function ask(text) { return { text, style: 'question' }; }
-export function cheer(text) { return { text, style: 'encouragement' }; }
-export function think(text) { return { text, style: 'thinking' }; }
-export function emphasize(text) { return { text, style: 'emphasis' }; }
 export function setMuted(value) {
   muted = Boolean(value);
   if (muted) stopNarration();
@@ -24,24 +23,6 @@ export function stopNarration() {
     currentAudio.currentTime = 0;
     currentAudio = null;
   }
-  if (typeof window !== 'undefined' && window.speechSynthesis) window.speechSynthesis.cancel();
-}
-
-function speakWithBrowser(text) {
-  return new Promise(resolve => {
-    if (typeof window === 'undefined' || !window.speechSynthesis || typeof SpeechSynthesisUtterance === 'undefined') {
-      resolve();
-      return;
-    }
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.rate = 0.94;
-    utterance.pitch = 1.02;
-    utterance.lang = 'en-IN';
-    utterance.onend = resolve;
-    utterance.onerror = resolve;
-    utterance.oncancel = resolve;
-    window.speechSynthesis.speak(utterance);
-  });
 }
 
 async function playMp3(url) {
@@ -53,8 +34,14 @@ async function playMp3(url) {
       resolve();
     };
     audio.addEventListener('ended', finish, { once: true });
-    audio.addEventListener('error', finish, { once: true });
-    audio.play().catch(finish);
+    audio.addEventListener('error', () => {
+      console.warn(`[audio] Failed to load or play: ${url}`);
+      finish();
+    }, { once: true });
+    audio.play().catch(() => {
+      console.warn(`[audio] Playback blocked or failed: ${url}`);
+      finish();
+    });
   });
 }
 
@@ -64,16 +51,23 @@ export async function narrate(segments, enabled = true) {
   const run = generation;
   const list = Array.isArray(segments) ? segments : [segments];
   for (const segment of list) {
-    if (muted || run !== generation || !segment?.text) break;
-    const mp3 = textToAudio.get(segment.text);
-    if (mp3) {
-      // A missing MP3 falls back gracefully until the ElevenLabs clips are generated.
-      const response = await fetch(mp3, { method: 'HEAD' }).catch(() => null);
-      if (muted || run !== generation) break;
-      if (response?.ok) await playMp3(mp3);
-      else await speakWithBrowser(segment.text);
+    if (muted || run !== generation) break;
+    if (!segment?.id) {
+      if (segment?.text) console.warn('[audio] Narration segment missing audio id:', segment.text);
+      continue;
+    }
+    const entry = narrationAudio[segment.id];
+    if (!entry?.file) {
+      console.warn(`[audio] Audio id "${segment.id}" not found in audioManifest.`);
+      continue;
+    }
+    const url = `/assets/audio/${entry.file}?v=2`;
+    const response = await fetch(url, { method: 'HEAD' }).catch(() => null);
+    if (muted || run !== generation) break;
+    if (response?.ok) {
+      await playMp3(url);
     } else {
-      await speakWithBrowser(segment.text);
+      console.warn(`[audio] Missing MP3 file for id "${segment.id}": ${url}`);
     }
   }
 }
