@@ -74,7 +74,7 @@ export default function StoryPhase({muted,onNext}) {
  const change=n=>{stopNarration();setIndex(n);};
  return <section className="phase-shell"><BgSymbols/><div className="glass-card phase-card story-card">
   <div className="phase-band story-band"/><div className="story-top"><div className="eyebrow orange">📖 PHASE 2 · NOVA'S STORY</div><span className="slide-count">SLIDE {index+1} / {slides.length}</span></div>
-  <div className="story-layout"><div className="story-art reasoning-story-art"><img src={`/assets/images/story-${index+1}.webp`} alt={`Nova and classmates: ${slide.tag}`} /><div className="art-caption">NOVA'S MULTI-STEP NOTEBOOK</div></div>
+  <div className="story-layout"><div className="story-art reasoning-story-art"><img src={`/assets/images/story-${index+1}.${[1,2,3,4,6].includes(index+1)?'png':'webp'}`} alt={`Nova and classmates: ${slide.tag}`} /><div className="art-caption">NOVA'S MULTI-STEP NOTEBOOK</div></div>
    <div className="story-copy"><div className="story-tag">{slide.tag}</div><h2 className="phase-title">{slide.title}</h2><p>{slide.body}</p><blockquote>{slide.quote}</blockquote><div className="story-tip">💡 <b>Think about it:</b> {slide.tip}</div></div></div>
   <div className="story-controls"><div className="dots">{slides.map((s,i)=><button key={s.title} className={i===index?'dot active':'dot'} onClick={()=>change(i)} aria-label={`Go to slide ${i+1}`}/>)}</div><div className="control-buttons"><button className="btn-secondary" onClick={()=>change(Math.max(0,index-1))} disabled={index===0}>← Back</button>{index<slides.length-1?<button className="btn-primary" onClick={()=>change(index+1)}>Next slide →</button>:<button className="btn-primary" onClick={onNext}>Open the multi-step lab →</button>}</div></div>
  </div></section>;
